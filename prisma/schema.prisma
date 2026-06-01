@@ -1,9 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
@@ -14,49 +11,175 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id       String   @id @default(auto()) @map("_id") @db.ObjectId
-  name     String
-  email    String   @unique
-  username String   @unique
-  password String
-  avatar   String?
-  role     RoleType @default(user)
+// ─── COMPANY (Multi-Tenant Root) ───────────────────────────────
+
+model Company {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  slug        String   @unique
+  address     String?
+  phone       String?
+  email       String?
+  logo        String?
+  currency    String   @default("INR")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  employees   Employee[]
+  products    Product[]
+  customers   Customer[]
+  salesOrders SalesOrder[]
+  categories  Category[]
 }
+
+// ─── USER (Authentication & Access) ────────────────────────────
+
+model User {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  name       String
+  email      String   @unique
+  username   String   @unique
+  password   String
+  avatar     String?
+  role       RoleType @default(employee)
+  isActive   Boolean  @default(true)
+  companyId  String?  @db.ObjectId
+  company    Company? @relation(fields: [companyId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  employee   Employee?
+  salesOrders SalesOrder[]
+}
+
+// ─── EMPLOYEE (HR Profiles) ────────────────────────────────────
+
+model Employee {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String   @unique
+  userId      String   @unique @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id])
+  companyId   String   @db.ObjectId
+  company     Company  @relation(fields: [companyId], references: [id])
+  department  String?
+  designation String?
+  phone       String?
+  address     String?
+  dateOfJoining DateTime @default(now())
+  salary      Float?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── CATEGORY ──────────────────────────────────────────────────
+
+model Category {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  slug        String
+  description String?
+  companyId   String    @db.ObjectId
+  company     Company   @relation(fields: [companyId], references: [id])
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([slug, companyId])
+}
+
+// ─── PRODUCT ───────────────────────────────────────────────────
 
 model Product {
   id          String          @id @default(auto()) @map("_id") @db.ObjectId
-  title       String
-  description String
-  category    ProductCategory @default(other)
+  name        String
+  sku         String?
+  description String?
+  categoryId  String?         @db.ObjectId
+  category    Category?       @relation(fields: [categoryId], references: [id])
   price       Float
-  stock       Int
-  imageUrl    String
-  sales       Sale[]
+  costPrice   Float?
+  stock       Int             @default(0)
+  minStock    Int             @default(5)
+  unit        String          @default("pcs")
+  imageUrl    String?
+  isActive    Boolean         @default(true)
+  companyId   String          @db.ObjectId
+  company     Company         @relation(fields: [companyId], references: [id])
+  orderItems  SalesOrderItem[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 }
 
-model Sale {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  productId String   @db.ObjectId
-  product   Product  @relation(fields: [productId], references: [id])
-  quantity  Int      @default(1)
-  createdAt DateTime @default(now())
+// ─── CUSTOMER ──────────────────────────────────────────────────
+
+model Customer {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  email       String?
+  phone       String?
+  address     String?
+  city        String?
+  state       String?
+  gstin       String?
+  companyId   String       @db.ObjectId
+  company     Company      @relation(fields: [companyId], references: [id])
+  salesOrders SalesOrder[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 }
 
-enum ProductCategory {
-  electronics
-  beauty
-  food
-  accessories
-  clothing
-  furniture
-  decore
-  other
+// ─── SALES ORDER ───────────────────────────────────────────────
+
+model SalesOrder {
+  id            String           @id @default(auto()) @map("_id") @db.ObjectId
+  orderNumber   String           @unique
+  customerId    String?          @db.ObjectId
+  customer      Customer?        @relation(fields: [customerId], references: [id])
+  userId        String           @db.ObjectId
+  user          User             @relation(fields: [userId], references: [id])
+  companyId     String           @db.ObjectId
+  company       Company          @relation(fields: [companyId], references: [id])
+  status        OrderStatus      @default(draft)
+  subtotal      Float            @default(0)
+  tax           Float            @default(0)
+  discount      Float            @default(0)
+  total         Float            @default(0)
+  notes         String?
+  items         SalesOrderItem[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 }
+
+// ─── SALES ORDER ITEM ──────────────────────────────────────────
+
+model SalesOrderItem {
+  id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  salesOrderId String     @db.ObjectId
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  productId    String     @db.ObjectId
+  product      Product    @relation(fields: [productId], references: [id])
+  quantity     Int
+  unitPrice    Float
+  total        Float
+  createdAt    DateTime   @default(now())
+}
+
+// ─── ENUMS ─────────────────────────────────────────────────────
 
 enum RoleType {
-  admin
-  user
-  director
+  super_admin
+  company_admin
   manager
+  employee
+}
+
+enum OrderStatus {
+  draft
+  confirmed
+  processing
+  completed
+  cancelled
 }

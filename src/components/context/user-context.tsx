@@ -11,22 +11,13 @@ type UserwithoutPassword = {
     avatar: string | null;
 }
 
-export const userContext = createContext<{
-    user?: UserwithoutPassword
-}>({});
+export const userContext = createContext<{ user?: UserwithoutPassword }>({});
 
-export default function UserProvider({
-    children, user
-}: { children: ReactNode, user: UserwithoutPassword }) {
+export default function UserProvider({ children, user }: { children: ReactNode, user: UserwithoutPassword }) {
 
     return (
-        <userContext.Provider value={
-            {
-                user
-            }
-        }>
+        <userContext.Provider value={{ user }}>
             {children}
-
         </userContext.Provider>
     )
 }

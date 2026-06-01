@@ -1,14 +1,18 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  images : {
-    remotePatterns : [
+  images: {
+    remotePatterns: [
       {
-        hostname : "**"
-      }
-    ]
-  }
+        hostname: "**",
+      },
+    ],
+  },
+  // Suppress specific warnings during development
+  typescript: {
+    // Allow build even with TS warnings during rapid development
+    ignoreBuildErrors: false,
+  },
 };
 
 export default nextConfig;
